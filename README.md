@@ -1,0 +1,4 @@
+# MyTube
+A personal, offline video library. No backend or uploads. Add up to 10 videos total with +. Portrait videos automatically appear in Shorts. Home includes all videos. Use native playback controls and Stop to rewind. The menu beside each video removes it locally.
+
+Run from this directory: `python -m http.server 8000`, then open http://localhost:8000. For iPhone installation, deploy the app files (not your videos) to an HTTPS static host, open in Safari, Share > Add to Home Screen. Add videos on the installed app itself. Video data is device/browser-specific, not synced. Anyone with a public app URL can open an empty app, not your local videos. Keep original video files: clearing website data or browser storage eviction can remove the library. MP4 H.264/AAC is recommended. Storage capacity depends on device/browser. No authentication or app lock is included.
