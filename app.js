@@ -14,3 +14,22 @@ async function render(message=''){const all=await query('getAll');const items=al
 $('upload').onchange=async e=>{const files=Array.from(e.target.files);e.target.value='';if(!db||!files.length)return;$('upload').disabled=true;let skipped=0,failed=0;const errors=[];try{let count=await query('count');for(const file of files){if(count>=LIMIT){skipped++;continue;}$('status').textContent='Adding '+file.name+'…';const meta=await metadata(file).catch(()=>null)||{thumb:'',short:false,duration:0};try{await query('add',{file,title:file.name.replace(/\.[^.]+$/,''),...meta});count++;}catch(err){failed++;errors.push(file.name+': '+(err?.name==='QuotaExceededError'?'Device storage quota exceeded':(err?.message||err?.name||'Storage write failed')));}}await render([skipped?`${skipped} skipped: 10-video limit.`:'',failed?`${failed} could not be saved. ${errors.join('; ')}`:''].filter(Boolean).join(' '));}catch(err){$('status').textContent='Could not save videos: '+err.message;}finally{$('upload').disabled=false;}};
 $('stop').onclick=()=>{$('video').pause();$('video').currentTime=0;};$('close').onclick=closePlayer;for(const tab of ['home','shorts'])$(tab).onclick=()=>{if(!db)return;mode=tab;closePlayer();$('home').classList.toggle('active',tab==='home');$('shorts').classList.toggle('active',tab==='shorts');render();};$('video').onerror=()=>{$('status').textContent='This video format cannot be played by this browser.';};
 (async()=>{try{db=await openDB();await render();}catch{$('status').textContent='Local storage unavailable. Open MyTube in a regular browser window.';}if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});})();
+
+(function settings(){
+ const gear=document.createElement('button');gear.type='button';gear.setAttribute('aria-label','Settings');gear.textContent='⚙';gear.style.cssText='font-size:25px;background:none;color:inherit;border:0;padding:8px;cursor:pointer';
+ const header=document.querySelector('header'),add=header.querySelector('.add'),actions=document.createElement('div');actions.style.cssText='display:flex;align-items:center;gap:4px';header.append(actions);actions.append(add,gear);
+ const panel=document.createElement('dialog');panel.style.cssText='width:min(90vw,360px);border:1px solid #888;border-radius:16px;padding:20px;background:Canvas;color:CanvasText;font:inherit';panel.innerHTML='<h2 style="margin:0 0 12px">Settings</h2><p>MyTube v1.3</p><button id="check-update" style="width:100%;padding:12px;border:0;border-radius:8px;background:#d90030;color:white;font:inherit">Check for updates</button><p id="update-status" role="status" style="font-size:14px"></p><button id="settings-close" style="padding:8px 16px">Close</button>';document.body.append(panel);gear.onclick=()=>panel.showModal();document.getElementById('settings-close').onclick=()=>panel.close();
+ const button=document.getElementById('check-update'),status=document.getElementById('update-status');
+ button.onclick=async()=>{button.disabled=true;status.textContent='Checking for the latest version…';try{
+ if(!('serviceWorker' in navigator))throw new Error('App updates are not supported in this browser.');
+ const reg=await navigator.serviceWorker.getRegistration();if(!reg)throw new Error('Offline app is not ready. Reopen MyTube online and try again.');
+ const before=navigator.serviceWorker.controller;
+ await reg.update();
+ const worker=reg.installing||reg.waiting;
+ if(worker||navigator.serviceWorker.controller!==before){
+ status.textContent='Installing update…';
+ if(worker&&worker.state!=='activated')await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{worker.removeEventListener('statechange',check);reject(new Error('Update is taking longer. Reopen the app online.'));},30000);function check(){if(worker.state==='activated'||worker.state==='redundant'){clearTimeout(timeout);worker.removeEventListener('statechange',check);worker.state==='activated'?resolve():reject(new Error('Update could not install. Try again.'));}}worker.addEventListener('statechange',check);check();});
+ status.textContent='Update installed. Reloading…';location.reload();
+ }else{status.textContent='You are on the latest available version.';}
+ }catch(err){status.textContent=err.message||'Could not check for updates. Check your internet connection.';}finally{button.disabled=false;}};
+})();
